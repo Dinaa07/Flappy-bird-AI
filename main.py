@@ -11,7 +11,7 @@ import os
 import time
 import neat
 #import visualize
-#import pickle
+import pickle
 pygame.font.init()  # init font
 
 WIN_WIDTH = 600
@@ -330,6 +330,80 @@ def eval_genomes(genomes, config):
     pipes = [Pipe(700)]
     score = 0
 
+
+
+def play_with_best_bird(genome_path, config):
+    """
+    Play the game with a saved genome
+    :param genome_path: path to the saved genome pickle file
+    :param config: NEAT config object
+    """
+    with open(genome_path, "rb") as f:
+        winner = pickle.load(f)
+    
+    # Create neural network from the winner genome
+    net = neat.nn.FeedForwardNetwork.create(winner, config)
+    
+    bird = Bird(230, 350)
+    base = Base(FLOOR)
+    pipes = [Pipe(700)]
+    score = 0
+    clock = pygame.time.Clock()
+    
+    run = True
+    while run:
+        clock.tick(60)
+        
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                run = False
+                pygame.quit()
+                quit()
+        
+        pipe_ind = 0
+        if len(pipes) > 1 and bird.x > pipes[0].x + pipes[0].PIPE_TOP.get_width():
+            pipe_ind = 1
+        
+        bird.move()
+        
+        # Neural network decides if bird should jump
+        output = net.activate((bird.y, abs(bird.y - pipes[pipe_ind].height), abs(bird.y - pipes[pipe_ind].bottom)))
+        if output[0] > 0.5:
+            bird.jump()
+        
+        base.move()
+        
+        rem = []
+        add_pipe = False
+        for pipe in pipes:
+            pipe.move()
+            
+            if pipe.collide(bird, WIN):
+                run = False
+                break
+            
+            if pipe.x + pipe.PIPE_TOP.get_width() < 0:
+                rem.append(pipe)
+            
+            if not pipe.passed and pipe.x < bird.x:
+                pipe.passed = True
+                add_pipe = True
+        
+        if add_pipe:
+            score += 1
+            pipes.append(Pipe(WIN_WIDTH))
+        
+        for r in rem:
+            pipes.remove(r)
+        
+        if bird.y + bird.img.get_height() - 10 >= FLOOR or bird.y < -50:
+            run = False
+        
+        draw_window(WIN, [bird], pipes, base, score, 0, pipe_ind)
+    
+    print(f"Game Over! Final Score: {score}")
+
+
     clock = pygame.time.Clock()
 
     run = True
@@ -423,11 +497,10 @@ def run(config_file):
     print('\nBest genome:\n{!s}'.format(winner))
 
     # Save the winner genome to a pickle .pkl file
-    #with open("winner.pkl", "wb") as f:
-    #    pickle.dump(winner, f)
-    #
-    #to play the endgame with only the best bird e.g.
-    #play_with_best_bird("winner.pkl", config)
+    with open("winner.pkl", "wb") as f:
+        pickle.dump(winner, f)
+    
+    print("Winner saved to winner.pkl!")
 
 if __name__ == '__main__':
     # Determine path to configuration file. This path manipulation is
