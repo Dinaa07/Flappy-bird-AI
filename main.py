@@ -135,6 +135,7 @@ class Pipe():
     """
     GAP = 160
     VEL = 5
+    
 
     def __init__(self, x):
         """
